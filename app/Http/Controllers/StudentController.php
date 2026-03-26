@@ -18,25 +18,30 @@ class StudentController extends Controller
     {
         return view('students.create');
     }
+public function store(Request $request)
+{
+    $request->validate([
+        'name'       => 'required',
+        'student_id' => 'required|unique:students',
+        'course'     => 'required',
+        'year_level' => 'required|integer',
+    ]);
 
-    public function store(Request $request)
-    {
-        $request->validate([
-            'name'       => 'required',
-            'student_id' => 'required|unique:students',
-            'course'     => 'required',
-            'year_level' => 'required|integer',
-        ]);
+    $student = Student::create($request->all());
 
-        $student = Student::create($request->all());
+    // Generate QR Code as SVG file
+    $filename = 'qr_' . $student->student_id . '.svg';
+    $path = public_path('qrcodes/' . $filename);
 
-        // Generate QR Code
-        $qrCode = base64_encode(QrCode::format('png')->size(200)->generate($student->student_id));
-        $student->update(['qr_code' => $qrCode]);
-
-        return redirect()->route('students.index')->with('success', 'Student added with QR Code!');
+    if (!file_exists(public_path('qrcodes'))) {
+        mkdir(public_path('qrcodes'), 0755, true);
     }
 
+    QrCode::format('svg')->size(200)->generate($student->student_id, $path);
+    $student->update(['qr_code' => $filename]);
+
+    return redirect()->route('students.index')->with('success', 'Student added with QR Code!');
+}
     public function show(Student $student)
     {
         return view('students.show', compact('student'));
